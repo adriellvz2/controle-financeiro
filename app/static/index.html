@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Controle Financeiro</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="topo-inner">
+      <div>
+        <h1>💰 Controle Financeiro</h1>
+        <p>Suas receitas e despesas, sem complicação.</p>
+      </div>
+      <div id="area-usuario" class="area-usuario" hidden>
+        <span id="nome-usuario"></span>
+        <button id="botao-sair" class="botao botao-claro" type="button">Sair</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Login / cadastro -->
+    <section id="tela-auth" class="cartao cartao-auth">
+      <div class="abas" role="tablist">
+        <button id="aba-login" class="aba ativa" type="button">Entrar</button>
+        <button id="aba-cadastro" class="aba" type="button">Criar conta</button>
+      </div>
+
+      <form id="form-login">
+        <label>E-mail
+          <input type="email" name="email" required autocomplete="email"
+                 placeholder="voce@exemplo.com">
+        </label>
+        <label>Senha
+          <input type="password" name="password" required
+                 autocomplete="current-password" placeholder="Sua senha">
+        </label>
+        <button class="botao botao-principal" type="submit">Entrar</button>
+      </form>
+
+      <form id="form-cadastro" hidden>
+        <label>Nome
+          <input type="text" name="name" required minlength="2"
+                 autocomplete="name" placeholder="Seu nome">
+        </label>
+        <label>E-mail
+          <input type="email" name="email" required autocomplete="email"
+                 placeholder="voce@exemplo.com">
+        </label>
+        <label>Senha (mínimo 8 caracteres)
+          <input type="password" name="password" required minlength="8"
+                 autocomplete="new-password" placeholder="Crie uma senha">
+        </label>
+        <button class="botao botao-principal" type="submit">Criar conta</button>
+      </form>
+
+      <p id="erro-auth" class="erro" role="alert" hidden></p>
+    </section>
+
+    <!-- Aplicação -->
+    <section id="tela-app" hidden>
+      <div class="barra-mes">
+        <label for="filtro-mes">Mês</label>
+        <input type="month" id="filtro-mes">
+        <span id="saldo-geral" class="saldo-geral"></span>
+      </div>
+
+      <div class="cards">
+        <article class="cartao card-resumo">
+          <h2>Saldo do mês</h2>
+          <p id="card-saldo" class="valor">R$ 0,00</p>
+        </article>
+        <article class="cartao card-resumo receita">
+          <h2>Receitas</h2>
+          <p id="card-receitas" class="valor">R$ 0,00</p>
+        </article>
+        <article class="cartao card-resumo despesa">
+          <h2>Despesas</h2>
+          <p id="card-despesas" class="valor">R$ 0,00</p>
+        </article>
+      </div>
+
+      <div class="grade">
+        <section class="cartao">
+          <h2 id="titulo-form">Nova transação</h2>
+          <form id="form-transacao">
+            <label>Descrição
+              <input type="text" name="description" required minlength="2"
+                     maxlength="160" placeholder="Ex.: Mercado da semana">
+            </label>
+            <div class="linha">
+              <label>Valor (R$)
+                <input type="number" name="amount" required min="0.01"
+                       step="0.01" placeholder="0,00">
+              </label>
+              <label>Tipo
+                <select name="type">
+                  <option value="expense">Despesa</option>
+                  <option value="income">Receita</option>
+                </select>
+              </label>
+            </div>
+            <div class="linha">
+              <label>Categoria
+                <select name="category">
+                  <option value="salário">Salário</option>
+                  <option value="moradia">Moradia</option>
+                  <option value="alimentação" selected>Alimentação</option>
+                  <option value="transporte">Transporte</option>
+                  <option value="lazer">Lazer</option>
+                  <option value="saúde">Saúde</option>
+                  <option value="educação">Educação</option>
+                  <option value="outros">Outros</option>
+                </select>
+              </label>
+              <label>Data
+                <input type="date" name="date" required>
+              </label>
+            </div>
+            <label>Observações (opcional)
+              <input type="text" name="notes" maxlength="500"
+                     placeholder="Algum detalhe?">
+            </label>
+            <div class="acoes-form">
+              <button class="botao botao-principal" type="submit"
+                      id="botao-salvar">Adicionar</button>
+              <button class="botao" type="button" id="botao-cancelar-edicao"
+                      hidden>Cancelar edição</button>
+            </div>
+          </form>
+          <p id="erro-app" class="erro" role="alert" hidden></p>
+        </section>
+
+        <section class="cartao">
+          <h2>Despesas por categoria</h2>
+          <div id="categorias" class="categorias">
+            <p class="vazio">Nenhuma despesa neste mês.</p>
+          </div>
+        </section>
+      </div>
+
+      <section class="cartao">
+        <h2>Transações do mês</h2>
+        <ul id="lista-transacoes" class="lista"></ul>
+        <p id="lista-vazia" class="vazio" hidden>
+          Nenhuma transação neste mês. Adicione a primeira acima. 👆
+        </p>
+      </section>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    Feito com Python + FastAPI · <a href="/docs">Documentação da API</a>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

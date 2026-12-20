@@ -20,12 +20,25 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.mei import (
+    MeiActivity,
+    alert_level,
+    ceiling_limit,
+    das_components,
+    next_das_due,
+    safe_pro_labore,
+)
 from app.models import Transaction, User
 from app.routers.transactions import MONTH_PATTERN, parse_month
 from app.schemas import (
+    CashFlowMonth,
     CategoryTotal,
     DashboardAlert,
     DashboardSummary,
+    MeiCeiling,
+    MeiCurrentMonth,
+    MeiDas,
+    MeiDashboard,
     TransactionScope,
     money,
 )
@@ -155,4 +168,139 @@ def summary(
             for category, total in category_rows
         ],
         alerts=_alerts(db, current_user.id, scope),
+    )
+
+
+def _month_window(year: int, month: int) -> tuple[date, date]:
+    start = date(year, month, 1)
+    end = date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)
+    return start, end
+
+
+def _shift_month(year: int, month: int, delta: int) -> tuple[int, int]:
+    total = year * 12 + (month - 1) + delta
+    return total // 12, total % 12 + 1
+
+
+@router.get("/mei", response_model=MeiDashboard)
+def mei_dashboard(
+    year: int | None = Query(default=None, ge=2020, le=2040),
+    activity: MeiActivity = MeiActivity.services,
+    scope: TransactionScope = TransactionScope.business,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> MeiDashboard:
+    """Painel MEI: radar do teto, DAS, fluxo de caixa e compromissos.
+
+    `year` simula a reforma (teto e DAS daquele ano, com a receita
+    real lançada naquele ano); o fluxo de caixa e o mês atual são
+    sempre os de hoje. A atividade do DAS é parâmetro (ainda não há
+    cadastro de atividade no perfil). O radar considera só receitas
+    do negócio, pagas e pendentes — receita bruta conta na venda,
+    não no recebimento.
+    """
+    today = date.today()
+    sim_year = year or today.year
+
+    # --- Radar do teto ---
+    year_start, year_end = date(sim_year, 1, 1), date(sim_year + 1, 1, 1)
+    revenue_year = money(
+        db.scalar(
+            select(func.coalesce(func.sum(Transaction.amount), 0)).where(
+                Transaction.user_id == current_user.id,
+                Transaction.type == "income",
+                Transaction.scope == "business",
+                Transaction.date >= year_start,
+                Transaction.date < year_end,
+            )
+        )
+        or 0
+    )
+    limit = ceiling_limit(sim_year)
+    percent = (revenue_year / limit * 100) if limit else Decimal("0")
+    remaining = money(limit - revenue_year)
+    # Ritmo médio: receita do ano dividida pelos meses já decorridos
+    # (ano corrente) ou 12 (ano passado/futuro simulado).
+    elapsed_months = today.month if sim_year == today.year else 12
+    monthly_pace = money(revenue_year / elapsed_months)
+    if remaining <= 0:
+        months_to_ceiling: int | None = 0
+    elif monthly_pace > 0:
+        months_to_ceiling = int(
+            (remaining / monthly_pace).to_integral_value(rounding="ROUND_CEILING")
+        )
+    else:
+        months_to_ceiling = None
+    ceiling = MeiCeiling(
+        year=sim_year,
+        revenue_year=revenue_year,
+        limit=limit,
+        percent_used=round(float(percent), 2),
+        remaining=remaining,
+        alert_level=alert_level(percent),
+        monthly_pace=monthly_pace,
+        months_to_ceiling=months_to_ceiling,
+    )
+
+    # --- DAS do ano/atividade simulados ---
+    components = das_components(sim_year, activity)
+    due = next_das_due(today)
+    das = MeiDas(
+        year=sim_year,
+        activity=activity.value,
+        inss=components["inss"],
+        icms=components["icms"],
+        iss=components["iss"],
+        cbs=components["cbs"],
+        ibs=components["ibs"],
+        total=components["total"],
+        next_due_date=due,
+        days_until_due=(due - today).days,
+        estimated=sim_year > 2026,
+    )
+
+    # --- Fluxo de caixa: últimos 6 meses, só pagos ---
+    cash_flow = []
+    for delta in range(-5, 1):
+        y, m = _shift_month(today.year, today.month, delta)
+        start, end = _month_window(y, m)
+        income = _sum_by_type(
+            db, current_user.id, "income", "paid", start, end, scope
+        )
+        expense = _sum_by_type(
+            db, current_user.id, "expense", "paid", start, end, scope
+        )
+        cash_flow.append(
+            CashFlowMonth(
+                month=f"{y:04d}-{m:02d}",
+                income=income,
+                expense=expense,
+                balance=money(income - expense),
+            )
+        )
+
+    current = cash_flow[-1]
+    current_month = MeiCurrentMonth(
+        month=current.month,
+        income=current.income,
+        expense=current.expense,
+        balance=current.balance,
+        pending_income=_sum_by_type(
+            db, current_user.id, "income", "pending", scope=scope
+        ),
+        pending_expense=_sum_by_type(
+            db, current_user.id, "expense", "pending", scope=scope
+        ),
+    )
+
+    return MeiDashboard(
+        year=sim_year,
+        activity=activity.value,
+        scope=scope,
+        ceiling=ceiling,
+        das=das,
+        cash_flow=cash_flow,
+        current_month=current_month,
+        safe_pro_labore=safe_pro_labore(current.balance),
+        upcoming=_alerts(db, current_user.id, scope),
     )

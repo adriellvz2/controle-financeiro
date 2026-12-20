@@ -3,19 +3,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Controle Financeiro</title>
+  <title>Painel MEI</title>
+  <script>
+    (function () {
+      var salvo = localStorage.getItem("painel-mei-tema");
+      var tema = salvo || (window.matchMedia("(prefers-color-scheme: light)").matches
+        ? "claro" : "escuro");
+      document.documentElement.dataset.tema = tema;
+    })();
+  </script>
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
   <header class="topo">
     <div class="topo-inner">
       <div>
-        <h1>💰 Controle Financeiro</h1>
-        <p>Para autônomos e MEI: separe o negócio do pessoal e saiba o que tem a receber e a pagar.</p>
+        <h1>Painel MEI</h1>
+        <p id="subtitulo">Seu negócio em um olhar: teto, DAS e caixa.</p>
       </div>
-      <div id="area-usuario" class="area-usuario" hidden>
-        <span id="nome-usuario"></span>
-        <button id="botao-sair" class="botao botao-claro" type="button">Sair</button>
+      <div class="topo-acoes">
+        <div class="segmentado" role="group" aria-label="Tema">
+          <button type="button" data-tema-btn="escuro">Escuro</button>
+          <button type="button" data-tema-btn="claro">Claro</button>
+        </div>
+        <div id="area-usuario" class="area-usuario" hidden>
+          <span id="nome-usuario"></span>
+          <button id="botao-sair" class="botao" type="button">Sair</button>
+        </div>
       </div>
     </div>
   </header>
@@ -61,6 +75,72 @@
 
     <!-- Aplicação -->
     <section id="tela-app" hidden>
+      <!-- Painel MEI -->
+      <div class="kpis">
+        <article class="cartao kpi">
+          <h2>Entrou</h2>
+          <p id="painel-entrou" class="valor">R$ 0,00</p>
+          <p class="kpi-sub" id="painel-receber">a receber R$ 0,00</p>
+        </article>
+        <article class="cartao kpi">
+          <h2>Saiu</h2>
+          <p id="painel-saiu" class="valor">R$ 0,00</p>
+          <p class="kpi-sub" id="painel-pagar">a pagar R$ 0,00</p>
+        </article>
+        <article class="cartao kpi">
+          <h2>Pode tirar</h2>
+          <p id="painel-prolabore" class="valor">R$ 0,00</p>
+          <p class="kpi-sub">pró-labore seguro do mês</p>
+        </article>
+      </div>
+
+      <section class="cartao" id="radar-teto">
+        <div class="cartao-topo">
+          <h2>Teto do MEI · <span id="teto-ano"></span></h2>
+          <span class="kpi-sub" id="teto-percentual"></span>
+        </div>
+        <p class="valor-grande"><span id="teto-faturado">R$ 0,00</span>
+          <small>de <span id="teto-limite">R$ 0,00</span></small></p>
+        <div class="termometro"><div id="teto-barra" class="termometro-fill"></div></div>
+        <p class="kpi-sub" id="teto-falta"></p>
+        <p class="mensagem" id="teto-mensagem"></p>
+      </section>
+
+      <div class="grade">
+        <section class="cartao">
+          <h2>Fluxo de caixa</h2>
+          <div id="fluxo-grafico" class="fluxo"></div>
+          <p class="kpi-sub" id="fluxo-detalhe"></p>
+          <p class="kpi-sub">Barra forte: entrou · fraca: saiu. Toque num mês.</p>
+        </section>
+
+        <section class="cartao">
+          <div class="cartao-topo">
+            <h2>DAS · <span id="das-ano"></span></h2>
+            <select id="das-atividade" aria-label="Atividade do DAS">
+              <option value="services" selected>Serviços</option>
+              <option value="commerce">Comércio</option>
+              <option value="both">Comércio e serviços</option>
+            </select>
+          </div>
+          <p class="valor-grande"><span id="das-total">R$ 0,00</span>
+            <small>/mês</small></p>
+          <div class="composicao" id="das-composicao"></div>
+          <div id="das-linhas"></div>
+          <input type="range" id="das-slider-ano" min="2026" max="2033"
+                 step="1" aria-label="Simular ano da reforma">
+          <p class="kpi-sub">Arraste para simular a reforma: o ISS/ICMS
+            sai aos poucos e CBS/IBS entram dentro da guia. Valores de
+            2027 em diante são estimativa.</p>
+        </section>
+      </div>
+
+      <section class="cartao" id="secao-compromissos">
+        <h2>Próximos compromissos</h2>
+        <ul id="lista-compromissos" class="lista"></ul>
+      </section>
+
+      <h2 class="secao-titulo">Lançamentos</h2>
       <div class="barra-mes">
         <label for="filtro-mes">Mês</label>
         <input type="month" id="filtro-mes">
@@ -106,7 +186,7 @@
       </div>
 
       <section id="secao-alertas" class="cartao alertas" hidden>
-        <h2>⚠️ Contas vencendo</h2>
+        <h2>Contas vencendo</h2>
         <ul id="lista-alertas" class="lista"></ul>
       </section>
 
@@ -201,7 +281,7 @@
         <h2>Transações do mês</h2>
         <ul id="lista-transacoes" class="lista"></ul>
         <p id="lista-vazia" class="vazio" hidden>
-          Nenhuma transação neste mês. Adicione a primeira acima. 👆
+          Nenhuma transação neste mês. Adicione a primeira acima.
         </p>
       </section>
     </section>

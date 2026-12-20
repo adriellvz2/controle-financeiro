@@ -47,6 +47,27 @@ com Docker.
   com 2 casas (`"123.45"`) — nada de `0.1 + 0.2 = 0.30000000004`
 - Cada usuário enxerga apenas as próprias transações (acessar a de
   outra conta responde `404`, sem vazar a existência do dado)
+- **Painel MEI** (`GET /dashboard/mei`): dashboard em vidro
+  (glassmorphism minimalista) com **tema escuro e claro** e botão
+  para trocar (salvo no navegador; padrão segue o sistema):
+  - **Entrou / Saiu / Pode tirar**: mês atual realizado, pendências
+    a receber/pagar e pró-labore seguro (70% do saldo positivo do
+    mês, arredondado para baixo em múltiplos de R$ 50)
+  - **Radar do Teto**: receita bruta do ano (negócio, pagas +
+    pendentes — conta na venda) contra o teto do MEI (R$ 81 mil em
+    2026, R$ 110 mil em 2027, R$ 140 mil a partir de 2028), com
+    termômetro, nível de alerta (ok/atenção/crítico/estourou) e
+    projeção de meses até encostar no limite pelo ritmo médio
+  - **DAS com a reforma**: composição da guia (INSS + ISS/ICMS e,
+    de 2027 em diante, CBS/IBS entrando enquanto ISS/ICMS saem até
+    2033), próximo vencimento (dia 20) e slider de ano 2026–2033
+    para simular a transição; a atividade (serviços/comércio/ambos)
+    é parâmetro da requisição, ainda não é cadastro no perfil
+  - **Fluxo de caixa** dos últimos 6 meses (só pagos) com barras
+    clicáveis e **próximos compromissos** (DAS + contas vencendo)
+  - ⚠️ Valores do DAS de 2027 em diante são **estimativa** para
+    visualização (INSS pelo salário mínimo anunciado e interpolação
+    da transição), não a guia oficial
 - Interface web responsiva em pt-BR: login/cadastro, cards de resumo
   (incluindo a receber/a pagar), seção de alertas de contas vencendo,
   barras de despesas por categoria, formulário com escopo/status/
@@ -146,6 +167,7 @@ do compose. Para trocar segredos e senhas, copie `.env.example` para
 | PUT | `/transactions/{id}` | sim | Atualiza a transação |
 | DELETE | `/transactions/{id}` | sim | Exclui a transação (204) |
 | GET | `/dashboard/summary` | sim | Resumo do mês (`?month=YYYY-MM`, filtro `scope` opcional): realizados só com pagas, pendentes a receber/pagar e alertas de vencimento |
+| GET | `/dashboard/mei` | sim | Painel MEI (`?year=2026–2033` simula teto/DAS da reforma, `activity=services|commerce|both`, `scope` opcional): radar do teto, composição do DAS, fluxo de 6 meses, pró-labore seguro e próximos compromissos |
 
 ### Exemplo de uso
 
@@ -236,8 +258,10 @@ Os testes usam um banco SQLite em memória isolado e cobrem cadastro e
 login, isolamento entre usuários, validações de valor/tipo/categoria,
 filtros, atualização e exclusão, os valores do dashboard conferidos à
 mão (incluindo o caso `0.10 + 0.20 = 0.30`), a página inicial do
-frontend e o MVP MEI (escopo/status/vencimento, pendentes e alertas no
-dashboard, exportação CSV com isolamento entre usuários). O GitHub Actions roda a mesma suíte a cada push e pull
+frontend, o MVP MEI (escopo/status/vencimento, pendentes e alertas no
+dashboard, exportação CSV com isolamento entre usuários) e o Painel
+MEI (teto por ano, níveis de alerta, DAS 2026/2027/2033, fluxo de
+6 meses e isolamento). O GitHub Actions roda a mesma suíte a cada push e pull
 request para a `main`.
 
 ## Próximos passos
@@ -247,7 +271,7 @@ request para a `main`.
 - [ ] Transações recorrentes (aluguel, assinaturas)
 - [x] Exportação CSV do mês
 - [ ] Importação de extrato
-- [ ] Gráfico de evolução do saldo nos últimos meses
+- [x] Gráfico de fluxo de caixa dos últimos 6 meses (Painel MEI)
 - [ ] Refresh token e recuperação de senha
 - [x] CI no GitHub Actions rodando os testes a cada push
 - [ ] Deploy público com HTTPS (teste no Render via `render.yaml`; produção pendente)

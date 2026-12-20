@@ -215,3 +215,98 @@ class DashboardSummary(BaseModel):
     )
     def _serialize_money(self, value: Decimal) -> str:
         return str(money(value))
+
+
+# ---------- Painel MEI (GET /dashboard/mei) ----------
+
+
+class MeiCeiling(BaseModel):
+    """Radar do Teto: quanto do limite anual já foi usado."""
+
+    year: int
+    # Receita bruta do ano (negócio, pagas + pendentes: conta na venda).
+    revenue_year: Decimal
+    limit: Decimal
+    percent_used: float
+    remaining: Decimal
+    # "ok" (<70%), "attention" (70–90%), "critical" (90–100%),
+    # "exceeded" (>=100%).
+    alert_level: str
+    monthly_pace: Decimal
+    # Meses até encostar no teto no ritmo atual; None sem ritmo
+    # (sem receita no ano) e 0 quando já estourou.
+    months_to_ceiling: int | None
+
+    @field_serializer("revenue_year", "limit", "remaining", "monthly_pace")
+    def _serialize_money(self, value: Decimal) -> str:
+        return str(money(value))
+
+
+class MeiDas(BaseModel):
+    """Composição do DAS mensal no ano/atividade simulados."""
+
+    year: int
+    activity: str
+    inss: Decimal
+    icms: Decimal
+    iss: Decimal
+    cbs: Decimal
+    ibs: Decimal
+    total: Decimal
+    next_due_date: date
+    days_until_due: int
+    # True quando o ano é projeção (2027+), não valor oficial vigente.
+    estimated: bool
+
+    @field_serializer("inss", "icms", "iss", "cbs", "ibs")
+    def _serialize_components(self, value: Decimal) -> str:
+        # 3 casas: CBS/IBS do MEI têm frações de centavo (0.994).
+        return str(Decimal(str(value)).quantize(Decimal("0.001")))
+
+    @field_serializer("total")
+    def _serialize_total(self, value: Decimal) -> str:
+        return str(money(value))
+
+
+class CashFlowMonth(BaseModel):
+    month: str  # "YYYY-MM"
+    income: Decimal
+    expense: Decimal
+    balance: Decimal
+
+    @field_serializer("income", "expense", "balance")
+    def _serialize_money(self, value: Decimal) -> str:
+        return str(money(value))
+
+
+class MeiCurrentMonth(BaseModel):
+    month: str
+    income: Decimal
+    expense: Decimal
+    balance: Decimal
+    pending_income: Decimal
+    pending_expense: Decimal
+
+    @field_serializer(
+        "income", "expense", "balance", "pending_income", "pending_expense"
+    )
+    def _serialize_money(self, value: Decimal) -> str:
+        return str(money(value))
+
+
+class MeiDashboard(BaseModel):
+    year: int
+    activity: str
+    scope: TransactionScope
+    ceiling: MeiCeiling
+    das: MeiDas
+    cash_flow: list[CashFlowMonth]
+    current_month: MeiCurrentMonth
+    safe_pro_labore: Decimal
+    # Contas pendentes vencidas/vencendo em 7 dias (mesmos alertas do
+    # resumo), para a seção "Próximos compromissos".
+    upcoming: list[DashboardAlert] = []
+
+    @field_serializer("safe_pro_labore")
+    def _serialize_money(self, value: Decimal) -> str:
+        return str(money(value))

@@ -64,6 +64,7 @@ def test_health(client):
 def test_index_serves_frontend(client):
     response = client.get("/")
     assert response.status_code == 200
-    assert "Controle Financeiro" in response.text
+    assert "Painel MEI" in response.text
+    assert "data-tema-btn" in response.text  # botão escuro/claro
     assert client.get("/static/app.js").status_code == 200
     assert client.get("/static/styles.css").status_code == 200

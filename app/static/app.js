@@ -148,6 +148,7 @@ async function atualizar() {
       api(`/transactions?${paramsLista}`),
     ]);
     renderizarResumo(resumo);
+    await atualizarPainel();
     renderizarLista(transacoes);
     mostrarErro("erro-app", "");
   } catch (erro) {
@@ -242,9 +243,9 @@ function renderizarLista(transacoes) {
         ${sinal} ${moeda.format(Number(t.amount))}
       </span>
       <button class="botao-icone" type="button" title="Editar"
-              data-editar="${t.id}">✏️</button>
+              data-editar="${t.id}">Editar</button>
       <button class="botao-icone" type="button" title="Excluir"
-              data-excluir="${t.id}">🗑️</button>
+              data-excluir="${t.id}">Excluir</button>
     </li>`;
   }).join("");
 
@@ -351,6 +352,201 @@ $("form-transacao").addEventListener("submit", async (evento) => {
   } catch (erro) {
     mostrarErro("erro-app", erro.message);
   }
+});
+
+
+// ---------- Tema escuro / claro ----------
+
+const TEMA_KEY = "painel-mei-tema";
+
+function aplicarTema(tema) {
+  document.documentElement.dataset.tema = tema;
+  document.querySelectorAll("[data-tema-btn]").forEach((botao) => {
+    botao.classList.toggle("ativo", botao.dataset.temaBtn === tema);
+  });
+}
+
+document.querySelectorAll("[data-tema-btn]").forEach((botao) => {
+  botao.addEventListener("click", () => {
+    localStorage.setItem(TEMA_KEY, botao.dataset.temaBtn);
+    aplicarTema(botao.dataset.temaBtn);
+  });
+});
+
+// O tema inicial já foi definido no <head> (salvo > sistema > escuro);
+// aqui só sincronizamos o botão segmentado.
+aplicarTema(document.documentElement.dataset.tema || "escuro");
+
+// ---------- Painel MEI ----------
+
+let anoSimulacao = new Date().getFullYear();
+let fluxoMeses = [];
+let fluxoSelecionado = 5;
+
+async function atualizarPainel() {
+  const params = new URLSearchParams({
+    year: String(anoSimulacao),
+    activity: $("das-atividade").value,
+  });
+  // O painel segue o filtro de escopo; sem filtro, o padrão é negócio.
+  if ($("filtro-escopo").value) params.set("scope", $("filtro-escopo").value);
+  const painel = await api(`/dashboard/mei?${params}`);
+  renderizarPainel(painel);
+}
+
+const CORES_TETO = {
+  ok: "#2dd4bf",
+  attention: "#fbbf24",
+  critical: "#fb923c",
+  exceeded: "#f87171",
+};
+
+function mensagemTeto(teto) {
+  const falta = moeda.format(Math.abs(Number(teto.remaining)));
+  switch (teto.alert_level) {
+    case "exceeded":
+      return `Você passou do teto em ${falta}. Vale conversar com um ` +
+        "contador sobre migrar para ME — o relatório do mês já sai " +
+        "pronto no botão de exportar CSV.";
+    case "critical":
+      return `Você está a menos de 10% do teto. Faltam ${falta}: ` +
+        "segure vendas grandes ou comece a planejar a migração para ME.";
+    case "attention":
+      return `Você já usou ${Math.round(teto.percent_used)}% do teto ` +
+        `do ano. Nesse ritmo, encosta no limite em cerca de ` +
+        `${teto.months_to_ceiling} ${teto.months_to_ceiling === 1 ? "mês" : "meses"}.`;
+    default:
+      return "Tudo sob controle. Você está longe do teto e pode focar em vender.";
+  }
+}
+
+function renderizarPainel(painel) {
+  const mes = painel.current_month;
+  $("painel-entrou").textContent = moeda.format(Number(mes.income));
+  $("painel-saiu").textContent = moeda.format(Number(mes.expense));
+  $("painel-prolabore").textContent =
+    moeda.format(Number(painel.safe_pro_labore));
+  $("painel-receber").textContent =
+    `a receber ${moeda.format(Number(mes.pending_income))}`;
+  $("painel-pagar").textContent =
+    `a pagar ${moeda.format(Number(mes.pending_expense))}`;
+
+  // Radar do teto
+  const teto = painel.ceiling;
+  $("teto-ano").textContent = teto.year;
+  $("teto-faturado").textContent = moeda.format(Number(teto.revenue_year));
+  $("teto-limite").textContent = moeda.format(Number(teto.limit));
+  $("teto-percentual").textContent =
+    `${teto.percent_used.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% do limite`;
+  const barra = $("teto-barra");
+  barra.style.width = `${Math.min(100, teto.percent_used)}%`;
+  barra.style.background = CORES_TETO[teto.alert_level] || CORES_TETO.ok;
+  $("teto-falta").textContent = Number(teto.remaining) >= 0
+    ? `faltam ${moeda.format(Number(teto.remaining))} para o limite`
+    : `passou ${moeda.format(Math.abs(Number(teto.remaining)))} do limite`;
+  $("teto-mensagem").textContent = mensagemTeto(teto);
+
+  // DAS
+  const das = painel.das;
+  $("das-ano").textContent = das.year + (das.estimated ? " (estimativa)" : "");
+  $("das-total").textContent = moeda.format(Number(das.total));
+  const partes = [
+    ["INSS", Number(das.inss), "var(--barra-forte)"],
+    ["ICMS", Number(das.icms), "#f59e0b"],
+    ["ISS", Number(das.iss), "#f59e0b"],
+    ["CBS", Number(das.cbs), "#2dd4bf"],
+    ["IBS", Number(das.ibs), "#a78bfa"],
+  ].filter(([, valor]) => valor > 0);
+  const totalDas = Number(das.total) || 1;
+  $("das-composicao").innerHTML = partes.map(([, valor, cor]) =>
+    `<div style="background:${cor};width:${(valor / totalDas) * 100}%"></div>`
+  ).join("");
+  $("das-linhas").innerHTML = partes.map(([nome, valor]) => `
+    <div class="das-linha"><span>${nome}</span>
+      <b>${moeda.format(valor)}</b></div>`).join("");
+
+  // Fluxo de caixa (6 meses clicáveis)
+  fluxoMeses = painel.cash_flow;
+  renderizarFluxo();
+
+  // Próximos compromissos: DAS + contas pendentes vencendo
+  const diasDas = das.days_until_due;
+  const quandoDas = diasDas === 0 ? "vence hoje"
+    : diasDas === 1 ? "vence amanhã" : `vence em ${diasDas} dias`;
+  const itens = [`
+    <li class="item">
+      <div class="item-info">
+        <div class="item-descricao">DAS do mês</div>
+        <div class="item-meta">vencimento ${formatarData(das.next_due_date)} ·
+          <strong>${quandoDas}</strong></div>
+      </div>
+      <span class="item-valor despesa">${moeda.format(Number(das.total))}</span>
+    </li>`];
+  for (const a of painel.upcoming) {
+    itens.push(`
+    <li class="item alerta ${a.alert_type === "overdue" ? "vencida" : ""}">
+      <div class="item-info">
+        <div class="item-descricao">${escapar(a.description)}</div>
+        <div class="item-meta">
+          ${a.type === "income" ? "a receber" : "a pagar"} ·
+          ${escapar(a.category)} · vencimento ${formatarData(a.due_date)} ·
+          <strong>${textoVencimento(a)}</strong>
+        </div>
+      </div>
+      <span class="item-valor ${a.type === "income" ? "receita" : "despesa"}">
+        ${moeda.format(Number(a.amount))}
+      </span>
+    </li>`);
+  }
+  $("lista-compromissos").innerHTML = itens.join("");
+}
+
+const MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun",
+                      "jul", "ago", "set", "out", "nov", "dez"];
+
+function renderizarFluxo() {
+  const maior = Math.max(1, ...fluxoMeses.flatMap(
+    (m) => [Number(m.income), Number(m.expense)]));
+  $("fluxo-grafico").innerHTML = fluxoMeses.map((m, i) => {
+    const rotulo = MESES_CURTOS[Number(m.month.slice(5)) - 1];
+    return `
+    <button type="button" class="fluxo-col ${i === fluxoSelecionado ? "sel" : ""}"
+            data-fluxo="${i}" aria-label="Detalhar ${rotulo}">
+      <span class="fluxo-barras">
+        <span class="fb-entra" style="height:${(Number(m.income) / maior) * 100}px"></span>
+        <span class="fb-sai" style="height:${(Number(m.expense) / maior) * 100}px"></span>
+      </span>${rotulo}
+    </button>`;
+  }).join("");
+  document.querySelectorAll("[data-fluxo]").forEach((botao) => {
+    botao.addEventListener("click", () => {
+      fluxoSelecionado = Number(botao.dataset.fluxo);
+      renderizarFluxo();
+    });
+  });
+  const m = fluxoMeses[fluxoSelecionado];
+  if (m) {
+    const [ano, mesNum] = m.month.split("-");
+    $("fluxo-detalhe").textContent =
+      `${MESES_CURTOS[Number(mesNum) - 1]}/${ano}: entrou ` +
+      `${moeda.format(Number(m.income))}, saiu ` +
+      `${moeda.format(Number(m.expense))}, saldo ` +
+      `${moeda.format(Number(m.balance))}.`;
+  }
+}
+
+$("das-atividade").addEventListener("change", () => {
+  atualizarPainel().catch((erro) => mostrarErro("erro-app", erro.message));
+});
+
+let timerSlider = null;
+$("das-slider-ano").value = String(Math.min(2033, Math.max(2026, anoSimulacao)));
+$("das-slider-ano").addEventListener("input", (evento) => {
+  anoSimulacao = Number(evento.target.value);
+  clearTimeout(timerSlider);
+  timerSlider = setTimeout(() => {
+    atualizarPainel().catch((erro) => mostrarErro("erro-app", erro.message));
+  }, 180);
 });
 
 // Se já houver token salvo, tenta entrar direto.

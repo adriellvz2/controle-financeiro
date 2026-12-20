@@ -204,6 +204,27 @@ Resposta do resumo (valores monetários como string, 2 casas):
 }
 ```
 
+## Deploy de teste (Render)
+
+O arquivo `render.yaml` na raiz descreve um Blueprint do
+[Render](https://render.com): um serviço web Docker (plano gratuito,
+health check em `/health`) e um Postgres gratuito, com `DATABASE_URL`
+ligada ao banco e `SECRET_KEY` gerada automaticamente.
+
+Para subir:
+
+1. Crie uma conta no Render entrando com o GitHub.
+2. No painel, clique em **New → Blueprint**.
+3. Selecione este repositório e a branch `feat/mvp-mei`.
+4. Aplique o Blueprint e aguarde o build/deploy terminar. A URL pública
+   aparece na página do serviço `controle-financeiro-mei`.
+
+> **Avisos do plano gratuito:** é um ambiente de **teste**, não produção.
+> O serviço dorme após 15 minutos sem uso e demora cerca de 1 minuto para
+> acordar no primeiro acesso. O Postgres gratuito **expira em 30 dias**
+> (os dados somem se não fizer upgrade). Não cadastre dados reais de
+> clientes aqui.
+
 ## Testes
 
 ```bash
@@ -229,7 +250,7 @@ request para a `main`.
 - [ ] Gráfico de evolução do saldo nos últimos meses
 - [ ] Refresh token e recuperação de senha
 - [x] CI no GitHub Actions rodando os testes a cada push
-- [ ] Deploy público com HTTPS
+- [ ] Deploy público com HTTPS (teste no Render via `render.yaml`; produção pendente)
 - [ ] Cobrança da assinatura (Pix) e página de vendas
 - [ ] Lembrete recorrente do DAS (gerar a conta todo mês)
 

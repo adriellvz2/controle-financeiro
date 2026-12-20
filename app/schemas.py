@@ -20,17 +20,26 @@ CENT = Decimal("0.01")
 # livres razoáveis (texto curto, normalizado para minúsculas), para o
 # usuário não ficar preso a uma lista fechada.
 SUGGESTED_CATEGORIES = [
+    # Negócio (autônomo/MEI)
+    "serviços",
+    "vendas",
+    "material/insumos",
+    "transporte",
+    "imposto/das",
+    "pró-labore",
+    "ferramentas/software",
+    "marketing",
+    # Pessoal
     "salário",
     "moradia",
     "alimentação",
-    "transporte",
     "lazer",
     "saúde",
     "educação",
     "outros",
 ]
 
-_CATEGORY_RE = re.compile(r"^[a-zà-ÿ0-9][a-zà-ÿ0-9 \-]*$")
+_CATEGORY_RE = re.compile(r"^[a-zà-ÿ0-9][a-zà-ÿ0-9 \-/]*$")
 
 
 def money(value: Decimal | int | float | str) -> Decimal:
@@ -45,6 +54,16 @@ def money(value: Decimal | int | float | str) -> Decimal:
 class TransactionType(str, Enum):
     income = "income"
     expense = "expense"
+
+
+class TransactionScope(str, Enum):
+    business = "business"
+    personal = "personal"
+
+
+class TransactionStatus(str, Enum):
+    paid = "paid"
+    pending = "pending"
 
 
 class UserCreate(BaseModel):
@@ -79,7 +98,12 @@ class TransactionBase(BaseModel):
     amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
     type: TransactionType
     category: str = Field(min_length=2, max_length=40)
+    # Defaults preservam o comportamento antigo: quem não envia os
+    # campos novos cria um lançamento do negócio já realizado.
+    scope: TransactionScope = TransactionScope.business
+    status: TransactionStatus = TransactionStatus.paid
     date: date
+    due_date: date | None = None
     notes: str | None = Field(default=None, max_length=500)
 
     @field_validator("description", "notes", mode="before")
@@ -98,7 +122,7 @@ class TransactionBase(BaseModel):
             if value and not _CATEGORY_RE.match(value):
                 raise ValueError(
                     "Categoria deve conter apenas letras, números, "
-                    "espaços e hífen."
+                    "espaços, hífen e barra."
                 )
         return value
 
@@ -120,7 +144,10 @@ class TransactionOut(BaseModel):
     amount: Decimal
     type: TransactionType
     category: str
+    scope: TransactionScope
+    status: TransactionStatus
     date: date
+    due_date: date | None
     notes: str | None
     created_at: datetime
     updated_at: datetime
@@ -140,18 +167,51 @@ class CategoryTotal(BaseModel):
         return str(money(value))
 
 
+class DashboardAlert(BaseModel):
+    """Conta pendente vencida ou vencendo nos próximos 7 dias."""
+
+    id: int
+    description: str
+    amount: Decimal
+    type: TransactionType
+    category: str
+    scope: TransactionScope
+    due_date: date
+    # "overdue" (vencida) ou "due_soon" (vence em até 7 dias).
+    alert_type: str
+    # Negativo quando já venceu (ex.: -3 = venceu há 3 dias).
+    days_until_due: int
+
+    @field_serializer("amount")
+    def _serialize_amount(self, value: Decimal) -> str:
+        return str(money(value))
+
+
 class DashboardSummary(BaseModel):
     month: str
+    # Filtro de escopo aplicado ("business"/"personal") ou None = todos.
+    scope: TransactionScope | None = None
+    # Totais realizados do mês: apenas transações pagas (status=paid).
     total_income: Decimal
     total_expense: Decimal
-    # Saldo do mês selecionado (receitas - despesas do mês).
+    # Saldo do mês selecionado (receitas - despesas pagas do mês).
     balance: Decimal
-    # Saldo geral, somando todas as transações do usuário.
+    # Saldo geral realizado, somando todas as transações pagas.
     overall_balance: Decimal
+    # Pendentes em aberto (todas, não só do mês): receitas a receber
+    # e despesas a pagar.
+    pending_income: Decimal = Decimal("0.00")
+    pending_expense: Decimal = Decimal("0.00")
     expenses_by_category: list[CategoryTotal]
+    alerts: list[DashboardAlert] = []
 
     @field_serializer(
-        "total_income", "total_expense", "balance", "overall_balance"
+        "total_income",
+        "total_expense",
+        "balance",
+        "overall_balance",
+        "pending_income",
+        "pending_expense",
     )
     def _serialize_money(self, value: Decimal) -> str:
         return str(money(value))

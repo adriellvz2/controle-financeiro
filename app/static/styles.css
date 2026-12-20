@@ -159,13 +159,13 @@ input:focus, select:focus {
 }
 
 .barra-mes label { margin: 0; }
-.barra-mes input { width: auto; margin: 0; }
+.barra-mes input, .barra-mes select { width: auto; margin: 0; }
 
 .saldo-geral { color: var(--texto-suave); font-weight: 600; }
 
 .cards {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 16px;
 }
 
@@ -270,3 +270,27 @@ input:focus, select:focus {
   .topo h1 { font-size: 1.4rem; }
   .item { flex-wrap: wrap; }
 }
+
+.card-resumo.receber .valor { color: #b45309; }
+.card-resumo.pagar .valor { color: #7c3aed; }
+
+.alertas { border-color: #fde68a; background: #fffbeb; }
+.alertas h2 { color: #92400e; }
+.item.alerta.vencida .item-descricao { color: var(--vermelho); }
+
+.badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 5px; }
+.badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef2f7;
+  color: var(--texto-suave);
+}
+.badge.business { background: #dbeafe; color: #1d4ed8; }
+.badge.personal { background: #dcfce7; color: #15803d; }
+.badge.pending { background: #fef3c7; color: #92400e; }
+.badge.paid { background: #eef2f7; color: var(--texto-suave); }
+.badge.vencimento { background: #fee2e2; color: var(--vermelho); text-transform: none; }

@@ -2,8 +2,10 @@
 
 [![CI](https://github.com/adriellvz2/controle-financeiro/actions/workflows/ci.yml/badge.svg)](https://github.com/adriellvz2/controle-financeiro/actions/workflows/ci.yml)
 
-Aplicação **full-stack** de controle financeiro pessoal, construída com
-**Python + FastAPI** como projeto de portfólio back-end/full-stack.
+Aplicação **full-stack** de controle financeiro para **autônomos e MEI**,
+construída com **Python + FastAPI**. Nasceu como projeto de portfólio
+back-end/full-stack e está virando produto: separa o dinheiro do negócio
+do pessoal e mostra quanto tem a receber, a pagar e o que está vencendo.
 O frontend (HTML/CSS/JS vanilla, sem build) é servido pela própria API:
 é só subir o servidor e abrir o navegador.
 
@@ -18,18 +20,38 @@ com Docker.
 - Autenticação com token JWT (`Authorization: Bearer <token>`)
 - Transações de receita e despesa, com descrição, valor, categoria,
   data e observações
-- Categorias sugeridas (salário, moradia, alimentação, transporte,
-  lazer, saúde, educação, outros) e categorias livres normalizadas
-- Filtros por mês (`YYYY-MM`), tipo e categoria, ordenação por data
+- **Separação negócio x pessoal**: campo `scope`
+  (`business`/`personal`, padrão `business`) em cada lançamento, com
+  filtro na listagem e no dashboard
+- **Contas a receber e a pagar**: campo `status` (`paid`/`pending`,
+  padrão `paid`) e `due_date` (vencimento) opcional
+- Categorias sugeridas para MEI (serviços, vendas, material/insumos,
+  transporte, imposto/das, pró-labore, ferramentas/software, marketing)
+  e pessoais (salário, moradia, alimentação, lazer, saúde, educação,
+  outros), além de categorias livres normalizadas
+- Filtros por mês (`YYYY-MM`), tipo, categoria, escopo e status,
+  ordenação por data
 - Dashboard do mês: receitas, despesas, saldo do mês, saldo geral e
-  despesas por categoria, calculados com `SUM`/`GROUP BY` no banco
+  despesas por categoria, calculados com `SUM`/`GROUP BY` no banco.
+  **Os totais realizados consideram apenas transações pagas**
+  (`status=paid`); pendentes aparecem nos totais **a receber**
+  (receitas pendentes) e **a pagar** (despesas pendentes), somando
+  todas as pendências em aberto
+- **Alertas de vencimento** no dashboard: contas pendentes vencidas ou
+  vencendo nos próximos 7 dias (o DAS entra como despesa pendente na
+  categoria `imposto/das`, sem entidade separada)
+- **Exportação CSV do mês** (`GET /transactions/export?month=YYYY-MM`):
+  separador `;`, datas e valores em pt-BR, pronta para abrir no Excel
+  e mandar para o contador
 - Valores monetários em `Decimal`/`Numeric`, serializados como string
   com 2 casas (`"123.45"`) — nada de `0.1 + 0.2 = 0.30000000004`
 - Cada usuário enxerga apenas as próprias transações (acessar a de
   outra conta responde `404`, sem vazar a existência do dado)
-- Interface web responsiva em pt-BR: login/cadastro, cards de resumo,
-  barras de despesas por categoria, formulário com edição e exclusão,
-  filtro de mês e valores formatados em BRL (`Intl.NumberFormat`)
+- Interface web responsiva em pt-BR: login/cadastro, cards de resumo
+  (incluindo a receber/a pagar), seção de alertas de contas vencendo,
+  barras de despesas por categoria, formulário com escopo/status/
+  vencimento, edição e exclusão, filtros de mês/escopo/status, botão
+  de exportar CSV e valores formatados em BRL (`Intl.NumberFormat`)
 - Endpoint de saúde (`GET /health`) e documentação interativa
   automática do FastAPI em `/docs`
 
@@ -118,11 +140,12 @@ do compose. Para trocar segredos e senhas, copie `.env.example` para
 | POST | `/auth/login` | não | Login, retorna JWT (senha errada → 401) |
 | GET | `/me` | sim | Perfil do usuário logado |
 | POST | `/transactions` | sim | Cria transação (201) |
-| GET | `/transactions` | sim | Lista as próprias; filtros `month`, `type`, `category` |
+| GET | `/transactions` | sim | Lista as próprias; filtros `month`, `type`, `category`, `scope`, `status` |
+| GET | `/transactions/export` | sim | CSV do mês (`?month=YYYY-MM`, filtros `scope`/`status` opcionais) |
 | GET | `/transactions/{id}` | sim | Detalhe (de outro usuário → 404) |
 | PUT | `/transactions/{id}` | sim | Atualiza a transação |
 | DELETE | `/transactions/{id}` | sim | Exclui a transação (204) |
-| GET | `/dashboard/summary` | sim | Resumo do mês (`?month=YYYY-MM`) |
+| GET | `/dashboard/summary` | sim | Resumo do mês (`?month=YYYY-MM`, filtro `scope` opcional): realizados só com pagas, pendentes a receber/pagar e alertas de vencimento |
 
 ### Exemplo de uso
 
@@ -137,12 +160,18 @@ TOKEN=$(curl -s -X POST http://localhost:8000/auth/login \
   -d '{"email": "adriel@exemplo.com", "password": "senha-segura-123"}' \
   | python3 -c "import sys, json; print(json.load(sys.stdin)['access_token'])")
 
-# Nova despesa
+# Nova despesa pendente (DAS a pagar, com vencimento)
 curl -X POST http://localhost:8000/transactions \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"description": "Mercado da semana", "amount": "250.90",
-       "type": "expense", "category": "alimentação", "date": "2026-12-10"}'
+  -d '{"description": "DAS de dezembro", "amount": "75.90",
+       "type": "expense", "category": "imposto/das",
+       "scope": "business", "status": "pending",
+       "date": "2026-12-05", "due_date": "2026-12-20"}'
+
+# Exportar o mês em CSV (para o contador)
+curl "http://localhost:8000/transactions/export?month=2026-12" \
+  -H "Authorization: Bearer $TOKEN" -o transacoes-2026-12.csv
 
 # Resumo do mês
 curl "http://localhost:8000/dashboard/summary?month=2026-12" \
@@ -154,10 +183,19 @@ Resposta do resumo (valores monetários como string, 2 casas):
 ```json
 {
   "month": "2026-12",
+  "scope": null,
   "total_income": "5800.50",
   "total_expense": "2400.00",
   "balance": "3400.50",
   "overall_balance": "6900.50",
+  "pending_income": "500.00",
+  "pending_expense": "75.90",
+  "alerts": [
+    {"id": 7, "description": "DAS de dezembro", "amount": "75.90",
+     "type": "expense", "category": "imposto/das", "scope": "business",
+     "due_date": "2026-12-20", "alert_type": "due_soon",
+     "days_until_due": 3}
+  ],
   "expenses_by_category": [
     {"category": "moradia", "total": "1500.00"},
     {"category": "alimentação", "total": "800.00"},
@@ -176,8 +214,9 @@ python -m pytest -q
 Os testes usam um banco SQLite em memória isolado e cobrem cadastro e
 login, isolamento entre usuários, validações de valor/tipo/categoria,
 filtros, atualização e exclusão, os valores do dashboard conferidos à
-mão (incluindo o caso `0.10 + 0.20 = 0.30`) e a página inicial do
-frontend. O GitHub Actions roda a mesma suíte a cada push e pull
+mão (incluindo o caso `0.10 + 0.20 = 0.30`), a página inicial do
+frontend e o MVP MEI (escopo/status/vencimento, pendentes e alertas no
+dashboard, exportação CSV com isolamento entre usuários). O GitHub Actions roda a mesma suíte a cada push e pull
 request para a `main`.
 
 ## Próximos passos
@@ -185,11 +224,14 @@ request para a `main`.
 - [ ] Migrations com Alembic em vez de `create_all`
 - [ ] Metas de economia e orçamento por categoria, com alertas
 - [ ] Transações recorrentes (aluguel, assinaturas)
-- [ ] Exportação CSV e importação de extrato
+- [x] Exportação CSV do mês
+- [ ] Importação de extrato
 - [ ] Gráfico de evolução do saldo nos últimos meses
 - [ ] Refresh token e recuperação de senha
 - [x] CI no GitHub Actions rodando os testes a cada push
 - [ ] Deploy público com HTTPS
+- [ ] Cobrança da assinatura (Pix) e página de vendas
+- [ ] Lembrete recorrente do DAS (gerar a conta todo mês)
 
 ## Licença
 

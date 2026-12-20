@@ -135,10 +135,17 @@ async function entrarNoApp() {
 
 async function atualizar() {
   const mes = $("filtro-mes").value || mesAtual();
+  const escopo = $("filtro-escopo").value;
+  const status = $("filtro-status").value;
+  const paramsResumo = new URLSearchParams({ month: mes });
+  if (escopo) paramsResumo.set("scope", escopo);
+  const paramsLista = new URLSearchParams({ month: mes });
+  if (escopo) paramsLista.set("scope", escopo);
+  if (status) paramsLista.set("status", status);
   try {
     const [resumo, transacoes] = await Promise.all([
-      api(`/dashboard/summary?month=${mes}`),
-      api(`/transactions?month=${mes}`),
+      api(`/dashboard/summary?${paramsResumo}`),
+      api(`/transactions?${paramsLista}`),
     ]);
     renderizarResumo(resumo);
     renderizarLista(transacoes);
@@ -155,13 +162,18 @@ function renderizarResumo(resumo) {
   cardSaldo.className = `valor ${saldo >= 0 ? "positivo" : "negativo"}`;
   $("card-receitas").textContent = moeda.format(Number(resumo.total_income));
   $("card-despesas").textContent = moeda.format(Number(resumo.total_expense));
+  $("card-receber").textContent =
+    moeda.format(Number(resumo.pending_income || 0));
+  $("card-pagar").textContent =
+    moeda.format(Number(resumo.pending_expense || 0));
+  renderizarAlertas(resumo.alerts || []);
   $("saldo-geral").textContent =
     `Saldo geral: ${moeda.format(Number(resumo.overall_balance))}`;
 
   const container = $("categorias");
   const categorias = resumo.expenses_by_category;
   if (!categorias.length) {
-    container.innerHTML = '<p class="vazio">Nenhuma despesa neste mês.</p>';
+    container.innerHTML = '<p class="vazio">Nenhuma despesa paga neste mês.</p>';
     return;
   }
   const maior = Math.max(...categorias.map((c) => Number(c.total)));
@@ -177,6 +189,33 @@ function renderizarResumo(resumo) {
     </div>`).join("");
 }
 
+function textoVencimento(alerta) {
+  const dias = alerta.days_until_due;
+  if (dias < 0) return `venceu há ${-dias} dia${dias === -1 ? "" : "s"}`;
+  if (dias === 0) return "vence hoje";
+  if (dias === 1) return "vence amanhã";
+  return `vence em ${dias} dias`;
+}
+
+function renderizarAlertas(alertas) {
+  const secao = $("secao-alertas");
+  secao.hidden = !alertas.length;
+  $("lista-alertas").innerHTML = alertas.map((a) => `
+    <li class="item alerta ${a.alert_type === "overdue" ? "vencida" : ""}">
+      <div class="item-info">
+        <div class="item-descricao">${escapar(a.description)}</div>
+        <div class="item-meta">
+          ${a.type === "income" ? "a receber" : "a pagar"} ·
+          ${escapar(a.category)} · vencimento ${formatarData(a.due_date)} ·
+          <strong>${textoVencimento(a)}</strong>
+        </div>
+      </div>
+      <span class="item-valor ${a.type === "income" ? "receita" : "despesa"}">
+        ${moeda.format(Number(a.amount))}
+      </span>
+    </li>`).join("");
+}
+
 function renderizarLista(transacoes) {
   const lista = $("lista-transacoes");
   $("lista-vazia").hidden = transacoes.length > 0;
@@ -190,6 +229,13 @@ function renderizarLista(transacoes) {
         <div class="item-meta">
           ${escapar(t.category)} · ${formatarData(t.date)}
           ${t.notes ? `· ${escapar(t.notes)}` : ""}
+        </div>
+        <div class="badges">
+          <span class="badge ${t.scope}">${t.scope === "personal" ? "pessoal" : "negócio"}</span>
+          <span class="badge ${t.status}">${t.status === "pending" ? "pendente" : "pago"}</span>
+          ${t.status === "pending" && t.due_date
+            ? `<span class="badge vencimento">vence ${formatarData(t.due_date)}</span>`
+            : ""}
         </div>
       </div>
       <span class="item-valor ${receita ? "receita" : "despesa"}">
@@ -223,8 +269,14 @@ function renderizarLista(transacoes) {
       form.description.value = t.description;
       form.amount.value = t.amount;
       form.type.value = t.type;
+      if (![...form.category.options].some((o) => o.value === t.category)) {
+        form.category.add(new Option(t.category, t.category));
+      }
       form.category.value = t.category;
+      form.scope.value = t.scope || "business";
+      form.status.value = t.status || "paid";
       form.date.value = t.date;
+      form.due_date.value = t.due_date || "";
       form.notes.value = t.notes || "";
       $("titulo-form").textContent = "Editar transação";
       $("botao-salvar").textContent = "Salvar alterações";
@@ -239,6 +291,7 @@ function limparFormulario() {
   const form = $("form-transacao");
   form.reset();
   form.date.value = hojeISO();
+  form.due_date.value = "";
   $("titulo-form").textContent = "Nova transação";
   $("botao-salvar").textContent = "Adicionar";
   $("botao-cancelar-edicao").hidden = true;
@@ -246,12 +299,42 @@ function limparFormulario() {
 
 $("botao-cancelar-edicao").addEventListener("click", limparFormulario);
 $("filtro-mes").addEventListener("change", atualizar);
+$("filtro-escopo").addEventListener("change", atualizar);
+$("filtro-status").addEventListener("change", atualizar);
+
+$("botao-exportar").addEventListener("click", async () => {
+  const mes = $("filtro-mes").value || mesAtual();
+  const params = new URLSearchParams({ month: mes });
+  if ($("filtro-escopo").value) params.set("scope", $("filtro-escopo").value);
+  if ($("filtro-status").value) params.set("status", $("filtro-status").value);
+  try {
+    // Download com token: fetch + blob, pois link comum não manda o header.
+    const resposta = await fetch(`/transactions/export?${params}`, {
+      headers: { Authorization: `Bearer ${token()}` },
+    });
+    if (resposta.status === 401) {
+      sair();
+      throw new Error("Sessão expirada. Entre novamente.");
+    }
+    if (!resposta.ok) throw new Error("Não foi possível exportar o CSV.");
+    const blob = await resposta.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `transacoes-${mes}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  } catch (erro) {
+    mostrarErro("erro-app", erro.message);
+  }
+});
 
 $("form-transacao").addEventListener("submit", async (evento) => {
   evento.preventDefault();
   const dados = Object.fromEntries(new FormData(evento.target));
   dados.amount = Number(dados.amount).toFixed(2);
   if (!dados.notes) delete dados.notes;
+  if (!dados.due_date) delete dados.due_date;
   try {
     if (editandoId) {
       await api(`/transactions/${editandoId}`, {

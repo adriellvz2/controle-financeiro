@@ -26,11 +26,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(
     title="Controle Financeiro",
     description=(
-        "Controle financeiro pessoal full-stack: API REST com FastAPI, "
+        "Controle financeiro para autônomos e MEI: API REST com FastAPI, "
         "autenticação JWT, dashboard de receitas e despesas e "
         "frontend servido pela própria aplicação."
     ),
-    version="0.1.0",
+    version="0.2.0",
     lifespan=lifespan,
 )
 

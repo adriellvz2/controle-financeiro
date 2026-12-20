@@ -11,7 +11,7 @@
     <div class="topo-inner">
       <div>
         <h1>💰 Controle Financeiro</h1>
-        <p>Suas receitas e despesas, sem complicação.</p>
+        <p>Para autônomos e MEI: separe o negócio do pessoal e saiba o que tem a receber e a pagar.</p>
       </div>
       <div id="area-usuario" class="area-usuario" hidden>
         <span id="nome-usuario"></span>
@@ -64,6 +64,21 @@
       <div class="barra-mes">
         <label for="filtro-mes">Mês</label>
         <input type="month" id="filtro-mes">
+        <label for="filtro-escopo">Escopo</label>
+        <select id="filtro-escopo">
+          <option value="">Negócio + pessoal</option>
+          <option value="business">Só negócio</option>
+          <option value="personal">Só pessoal</option>
+        </select>
+        <label for="filtro-status">Status</label>
+        <select id="filtro-status">
+          <option value="">Pagos e pendentes</option>
+          <option value="paid">Só pagos</option>
+          <option value="pending">Só pendentes</option>
+        </select>
+        <button id="botao-exportar" class="botao" type="button">
+          Exportar CSV do mês
+        </button>
         <span id="saldo-geral" class="saldo-geral"></span>
       </div>
 
@@ -80,7 +95,20 @@
           <h2>Despesas</h2>
           <p id="card-despesas" class="valor">R$ 0,00</p>
         </article>
+        <article class="cartao card-resumo receber">
+          <h2>A receber</h2>
+          <p id="card-receber" class="valor">R$ 0,00</p>
+        </article>
+        <article class="cartao card-resumo pagar">
+          <h2>A pagar</h2>
+          <p id="card-pagar" class="valor">R$ 0,00</p>
+        </article>
       </div>
+
+      <section id="secao-alertas" class="cartao alertas" hidden>
+        <h2>⚠️ Contas vencendo</h2>
+        <ul id="lista-alertas" class="lista"></ul>
+      </section>
 
       <div class="grade">
         <section class="cartao">
@@ -88,7 +116,7 @@
           <form id="form-transacao">
             <label>Descrição
               <input type="text" name="description" required minlength="2"
-                     maxlength="160" placeholder="Ex.: Mercado da semana">
+                     maxlength="160" placeholder="Ex.: Serviço prestado / DAS do mês">
             </label>
             <div class="linha">
               <label>Valor (R$)
@@ -105,20 +133,48 @@
             <div class="linha">
               <label>Categoria
                 <select name="category">
-                  <option value="salário">Salário</option>
-                  <option value="moradia">Moradia</option>
-                  <option value="alimentação" selected>Alimentação</option>
-                  <option value="transporte">Transporte</option>
-                  <option value="lazer">Lazer</option>
-                  <option value="saúde">Saúde</option>
-                  <option value="educação">Educação</option>
-                  <option value="outros">Outros</option>
+                  <optgroup label="Negócio">
+                    <option value="serviços" selected>Serviços</option>
+                    <option value="vendas">Vendas</option>
+                    <option value="material/insumos">Material/insumos</option>
+                    <option value="transporte">Transporte</option>
+                    <option value="imposto/das">Imposto/DAS</option>
+                    <option value="pró-labore">Pró-labore</option>
+                    <option value="ferramentas/software">Ferramentas/software</option>
+                    <option value="marketing">Marketing</option>
+                  </optgroup>
+                  <optgroup label="Pessoal">
+                    <option value="salário">Salário</option>
+                    <option value="moradia">Moradia</option>
+                    <option value="alimentação">Alimentação</option>
+                    <option value="lazer">Lazer</option>
+                    <option value="saúde">Saúde</option>
+                    <option value="educação">Educação</option>
+                    <option value="outros">Outros</option>
+                  </optgroup>
                 </select>
               </label>
               <label>Data
                 <input type="date" name="date" required>
               </label>
             </div>
+            <div class="linha">
+              <label>Escopo
+                <select name="scope">
+                  <option value="business" selected>Negócio</option>
+                  <option value="personal">Pessoal</option>
+                </select>
+              </label>
+              <label>Status
+                <select name="status">
+                  <option value="paid" selected>Pago/recebido</option>
+                  <option value="pending">Pendente (a receber/pagar)</option>
+                </select>
+              </label>
+            </div>
+            <label>Vencimento (para pendentes, ex.: DAS)
+              <input type="date" name="due_date">
+            </label>
             <label>Observações (opcional)
               <input type="text" name="notes" maxlength="500"
                      placeholder="Algum detalhe?">

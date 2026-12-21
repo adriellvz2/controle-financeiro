@@ -73,6 +73,12 @@ function trocarAba(cadastro) {
   $("aba-cadastro").classList.toggle("ativa", cadastro);
   $("form-login").hidden = cadastro;
   $("form-cadastro").hidden = !cadastro;
+  $("aba-login").setAttribute("aria-selected", String(!cadastro));
+  $("aba-cadastro").setAttribute("aria-selected", String(cadastro));
+  $("auth-titulo").textContent = cadastro ? "Crie sua conta" : "Bem-vindo de volta";
+  $("auth-sub").textContent = cadastro
+    ? "Leva menos de um minuto. Sem cartão, sem complicação."
+    : "Entre para ver teto, DAS e caixa do seu MEI.";
   mostrarErro("erro-auth", "");
 }
 
@@ -110,18 +116,30 @@ $("form-cadastro").addEventListener("submit", async (evento) => {
   }
 });
 
+function saudacaoDoDia() {
+  const hora = new Date().getHours();
+  if (hora < 12) return "Bom dia";
+  if (hora < 18) return "Boa tarde";
+  return "Boa noite";
+}
+
 function sair() {
   localStorage.removeItem(TOKEN_KEY);
   $("tela-app").hidden = true;
   $("area-usuario").hidden = true;
   $("tela-auth").hidden = false;
+  $("saudacao").textContent = "Painel MEI";
+  $("nome-usuario").textContent = "Seu negócio em um olhar";
+  $("subtitulo").hidden = false;
 }
 
 $("botao-sair").addEventListener("click", sair);
 
 async function entrarNoApp() {
   const usuario = await api("/me");
-  $("nome-usuario").textContent = `Olá, ${usuario.name.split(" ")[0]}!`;
+  $("saudacao").textContent = saudacaoDoDia();
+  $("nome-usuario").textContent = usuario.name.split(" ")[0];
+  $("subtitulo").hidden = true;
   $("tela-auth").hidden = true;
   $("tela-app").hidden = false;
   $("area-usuario").hidden = false;
@@ -242,10 +260,12 @@ function renderizarLista(transacoes) {
       <span class="item-valor ${receita ? "receita" : "despesa"}">
         ${sinal} ${moeda.format(Number(t.amount))}
       </span>
-      <button class="botao-icone" type="button" title="Editar"
-              data-editar="${t.id}">Editar</button>
-      <button class="botao-icone" type="button" title="Excluir"
-              data-excluir="${t.id}">Excluir</button>
+      <span class="item-acoes">
+        <button class="botao-icone" type="button" title="Editar"
+                data-editar="${t.id}">Editar</button>
+        <button class="botao-icone botao-excluir" type="button" title="Excluir"
+                data-excluir="${t.id}">Excluir</button>
+      </span>
     </li>`;
   }).join("");
 
@@ -282,7 +302,7 @@ function renderizarLista(transacoes) {
       $("titulo-form").textContent = "Editar transação";
       $("botao-salvar").textContent = "Salvar alterações";
       $("botao-cancelar-edicao").hidden = false;
-      form.scrollIntoView({ behavior: "smooth", block: "start" });
+      form.scrollIntoView({ behavior: movimentoSuave(), block: "start" });
     });
   });
 }
@@ -362,7 +382,9 @@ const TEMA_KEY = "painel-mei-tema";
 function aplicarTema(tema) {
   document.documentElement.dataset.tema = tema;
   document.querySelectorAll("[data-tema-btn]").forEach((botao) => {
-    botao.classList.toggle("ativo", botao.dataset.temaBtn === tema);
+    const ativo = botao.dataset.temaBtn === tema;
+    botao.classList.toggle("ativo", ativo);
+    botao.setAttribute("aria-pressed", String(ativo));
   });
 }
 
@@ -394,11 +416,12 @@ async function atualizarPainel() {
   renderizarPainel(painel);
 }
 
+// Cores por tema (tokens no CSS): as do escuro somem no fundo claro.
 const CORES_TETO = {
-  ok: "#2dd4bf",
-  attention: "#fbbf24",
-  critical: "#fb923c",
-  exceeded: "#f87171",
+  ok: "var(--positivo)",
+  attention: "var(--atencao)",
+  critical: "var(--critico)",
+  exceeded: "var(--erro)",
 };
 
 function mensagemTeto(teto) {
@@ -424,8 +447,15 @@ function renderizarPainel(painel) {
   const mes = painel.current_month;
   $("painel-entrou").textContent = moeda.format(Number(mes.income));
   $("painel-saiu").textContent = moeda.format(Number(mes.expense));
-  $("painel-prolabore").textContent =
-    moeda.format(Number(painel.safe_pro_labore));
+  const proLabore = Number(painel.safe_pro_labore);
+  const heroi = $("painel-prolabore");
+  heroi.textContent = moeda.format(proLabore);
+  // Zero não é erro: é o caixa pedindo uma pausa na retirada.
+  heroi.classList.toggle("zerado", proLabore <= 0);
+  $("heroi-sub").textContent = proLabore > 0
+    ? "Pró-labore seguro, sem apertar o caixa do negócio."
+    : "Este mês o caixa pede segurar a retirada. Assim que entrar " +
+      "mais do que sai, o valor aparece aqui.";
   $("painel-receber").textContent =
     `a receber ${moeda.format(Number(mes.pending_income))}`;
   $("painel-pagar").textContent =
@@ -452,10 +482,10 @@ function renderizarPainel(painel) {
   $("das-total").textContent = moeda.format(Number(das.total));
   const partes = [
     ["INSS", Number(das.inss), "var(--barra-forte)"],
-    ["ICMS", Number(das.icms), "#f59e0b"],
-    ["ISS", Number(das.iss), "#f59e0b"],
-    ["CBS", Number(das.cbs), "#2dd4bf"],
-    ["IBS", Number(das.ibs), "#a78bfa"],
+    ["ICMS", Number(das.icms), "var(--grafico-ambar)"],
+    ["ISS", Number(das.iss), "var(--grafico-ambar)"],
+    ["CBS", Number(das.cbs), "var(--positivo)"],
+    ["IBS", Number(das.ibs), "var(--grafico-violeta)"],
   ].filter(([, valor]) => valor > 0);
   const totalDas = Number(das.total) || 1;
   $("das-composicao").innerHTML = partes.map(([, valor, cor]) =>
@@ -548,6 +578,45 @@ $("das-slider-ano").addEventListener("input", (evento) => {
     atualizarPainel().catch((erro) => mostrarErro("erro-app", erro.message));
   }, 180);
 });
+
+
+// ---------- Navegação flutuante ----------
+
+const botoesNav = document.querySelectorAll("[data-nav]");
+
+function marcarNav(id) {
+  botoesNav.forEach((botao) => {
+    const ativa = botao.dataset.nav === id;
+    botao.classList.toggle("ativa", ativa);
+    if (ativa) botao.setAttribute("aria-current", "true");
+    else botao.removeAttribute("aria-current");
+  });
+}
+
+const movimentoSuave = () =>
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ? "auto" : "smooth";
+
+botoesNav.forEach((botao) => {
+  botao.addEventListener("click", () => {
+    marcarNav(botao.dataset.nav);
+    $(botao.dataset.nav)?.scrollIntoView(
+      { behavior: movimentoSuave(), block: "start" });
+  });
+});
+
+// O item ativo acompanha a rolagem (seção mais perto do topo).
+if ("IntersectionObserver" in window) {
+  const observador = new IntersectionObserver((entradas) => {
+    for (const entrada of entradas) {
+      if (entrada.isIntersecting) marcarNav(entrada.target.id);
+    }
+  }, { rootMargin: "-30% 0px -60% 0px" });
+  botoesNav.forEach((botao) => {
+    const alvo = $(botao.dataset.nav);
+    if (alvo) observador.observe(alvo);
+  });
+}
 
 // Se já houver token salvo, tenta entrar direto.
 if (token()) {

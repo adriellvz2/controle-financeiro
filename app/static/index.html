@@ -2,7 +2,9 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c0d0f">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#eceef0">
   <title>Painel MEI</title>
   <script>
     (function () {
@@ -18,8 +20,9 @@
   <header class="topo">
     <div class="topo-inner">
       <div>
-        <h1>Painel MEI</h1>
-        <p id="subtitulo">Seu negócio em um olhar: teto, DAS e caixa.</p>
+        <p class="saudacao" id="saudacao">Painel MEI</p>
+        <h1 id="nome-usuario">Seu negócio em um olhar</h1>
+        <p id="subtitulo">Teto, DAS e caixa, sem complicação.</p>
       </div>
       <div class="topo-acoes">
         <div class="segmentado" role="group" aria-label="Tema">
@@ -27,7 +30,6 @@
           <button type="button" data-tema-btn="claro">Claro</button>
         </div>
         <div id="area-usuario" class="area-usuario" hidden>
-          <span id="nome-usuario"></span>
           <button id="botao-sair" class="botao" type="button">Sair</button>
         </div>
       </div>
@@ -37,9 +39,13 @@
   <main class="container">
     <!-- Login / cadastro -->
     <section id="tela-auth" class="cartao cartao-auth">
-      <div class="abas" role="tablist">
-        <button id="aba-login" class="aba ativa" type="button">Entrar</button>
-        <button id="aba-cadastro" class="aba" type="button">Criar conta</button>
+      <div class="auth-cabecalho">
+        <p class="auth-titulo" id="auth-titulo">Bem-vindo de volta</p>
+        <p class="auth-sub" id="auth-sub">Entre para ver teto, DAS e caixa do seu MEI.</p>
+      </div>
+      <div class="abas" role="tablist" aria-label="Entrar ou criar conta">
+        <button id="aba-login" class="aba ativa" type="button" role="tab" aria-selected="true">Entrar</button>
+        <button id="aba-cadastro" class="aba" type="button" role="tab" aria-selected="false">Criar conta</button>
       </div>
 
       <form id="form-login">
@@ -75,26 +81,27 @@
 
     <!-- Aplicação -->
     <section id="tela-app" hidden>
-      <!-- Painel MEI -->
-      <div class="kpis">
-        <article class="cartao kpi">
+      <!-- Painel MEI: um número-herói, o resto em linhas finas -->
+      <section class="heroi" id="inicio">
+        <h2>Você pode tirar esse mês</h2>
+        <p id="painel-prolabore" class="valor-heroi">R$ 0,00</p>
+        <p class="kpi-sub" id="heroi-sub">Pró-labore seguro, sem apertar o caixa do negócio.</p>
+      </section>
+
+      <div class="duo">
+        <div class="duo-item">
           <h2>Entrou</h2>
           <p id="painel-entrou" class="valor">R$ 0,00</p>
           <p class="kpi-sub" id="painel-receber">a receber R$ 0,00</p>
-        </article>
-        <article class="cartao kpi">
+        </div>
+        <div class="duo-item">
           <h2>Saiu</h2>
           <p id="painel-saiu" class="valor">R$ 0,00</p>
           <p class="kpi-sub" id="painel-pagar">a pagar R$ 0,00</p>
-        </article>
-        <article class="cartao kpi">
-          <h2>Pode tirar</h2>
-          <p id="painel-prolabore" class="valor">R$ 0,00</p>
-          <p class="kpi-sub">pró-labore seguro do mês</p>
-        </article>
+        </div>
       </div>
 
-      <section class="cartao" id="radar-teto">
+      <section class="secao" id="radar-teto">
         <div class="cartao-topo">
           <h2>Teto do MEI · <span id="teto-ano"></span></h2>
           <span class="kpi-sub" id="teto-percentual"></span>
@@ -106,15 +113,15 @@
         <p class="mensagem" id="teto-mensagem"></p>
       </section>
 
-      <div class="grade">
-        <section class="cartao">
+      <div class="grade grade-secoes">
+        <section class="secao" id="secao-fluxo">
           <h2>Fluxo de caixa</h2>
           <div id="fluxo-grafico" class="fluxo"></div>
           <p class="kpi-sub" id="fluxo-detalhe"></p>
           <p class="kpi-sub">Barra forte: entrou · fraca: saiu. Toque num mês.</p>
         </section>
 
-        <section class="cartao">
+        <section class="secao" id="secao-das">
           <div class="cartao-topo">
             <h2>DAS · <span id="das-ano"></span></h2>
             <select id="das-atividade" aria-label="Atividade do DAS">
@@ -135,63 +142,69 @@
         </section>
       </div>
 
-      <section class="cartao" id="secao-compromissos">
+      <section class="secao" id="secao-compromissos">
         <h2>Próximos compromissos</h2>
         <ul id="lista-compromissos" class="lista"></ul>
       </section>
 
-      <h2 class="secao-titulo">Lançamentos</h2>
+      <h2 class="secao-titulo" id="lancamentos">Lançamentos</h2>
       <div class="barra-mes">
-        <label for="filtro-mes">Mês</label>
-        <input type="month" id="filtro-mes">
-        <label for="filtro-escopo">Escopo</label>
-        <select id="filtro-escopo">
+        <div class="filtro">
+          <label for="filtro-mes">Mês</label>
+          <input type="month" id="filtro-mes">
+        </div>
+        <div class="filtro">
+          <label for="filtro-escopo">Escopo</label>
+          <select id="filtro-escopo">
           <option value="">Negócio + pessoal</option>
           <option value="business">Só negócio</option>
-          <option value="personal">Só pessoal</option>
-        </select>
-        <label for="filtro-status">Status</label>
-        <select id="filtro-status">
+            <option value="personal">Só pessoal</option>
+          </select>
+        </div>
+        <div class="filtro">
+          <label for="filtro-status">Status</label>
+          <select id="filtro-status">
           <option value="">Pagos e pendentes</option>
           <option value="paid">Só pagos</option>
-          <option value="pending">Só pendentes</option>
-        </select>
-        <button id="botao-exportar" class="botao" type="button">
+            <option value="pending">Só pendentes</option>
+          </select>
+        </div>
+        <button id="botao-exportar" class="botao botao-exportar" type="button">
           Exportar CSV do mês
         </button>
         <span id="saldo-geral" class="saldo-geral"></span>
       </div>
 
       <div class="cards">
-        <article class="cartao card-resumo">
+        <article class="card-resumo">
           <h2>Saldo do mês</h2>
           <p id="card-saldo" class="valor">R$ 0,00</p>
         </article>
-        <article class="cartao card-resumo receita">
+        <article class="card-resumo receita">
           <h2>Receitas</h2>
           <p id="card-receitas" class="valor">R$ 0,00</p>
         </article>
-        <article class="cartao card-resumo despesa">
+        <article class="card-resumo despesa">
           <h2>Despesas</h2>
           <p id="card-despesas" class="valor">R$ 0,00</p>
         </article>
-        <article class="cartao card-resumo receber">
+        <article class="card-resumo receber">
           <h2>A receber</h2>
           <p id="card-receber" class="valor">R$ 0,00</p>
         </article>
-        <article class="cartao card-resumo pagar">
+        <article class="card-resumo pagar">
           <h2>A pagar</h2>
           <p id="card-pagar" class="valor">R$ 0,00</p>
         </article>
       </div>
 
-      <section id="secao-alertas" class="cartao alertas" hidden>
+      <section id="secao-alertas" class="secao alertas" hidden>
         <h2>Contas vencendo</h2>
         <ul id="lista-alertas" class="lista"></ul>
       </section>
 
-      <div class="grade">
-        <section class="cartao">
+      <div class="grade" id="mais">
+        <section class="cartao cartao-form">
           <h2 id="titulo-form">Nova transação</h2>
           <form id="form-transacao">
             <label>Descrição
@@ -269,7 +282,7 @@
           <p id="erro-app" class="erro" role="alert" hidden></p>
         </section>
 
-        <section class="cartao">
+        <section class="secao secao-categorias">
           <h2>Despesas por categoria</h2>
           <div id="categorias" class="categorias">
             <p class="vazio">Nenhuma despesa neste mês.</p>
@@ -277,13 +290,20 @@
         </section>
       </div>
 
-      <section class="cartao">
+      <section class="secao secao-lista">
         <h2>Transações do mês</h2>
         <ul id="lista-transacoes" class="lista"></ul>
         <p id="lista-vazia" class="vazio" hidden>
           Nenhuma transação neste mês. Adicione a primeira acima.
         </p>
       </section>
+
+      <nav class="navegacao" aria-label="Seções do painel">
+        <button type="button" class="ativa" data-nav="inicio">Início</button>
+        <button type="button" data-nav="lancamentos">Lançamentos</button>
+        <button type="button" data-nav="secao-das">DAS</button>
+        <button type="button" data-nav="mais">Mais</button>
+      </nav>
     </section>
   </main>
 
